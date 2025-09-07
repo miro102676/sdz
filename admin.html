@@ -1,0 +1,653 @@
+ <!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <style>
+        :root {
+            --dark-bg: #0a0a12;
+            --card-bg: #12121f;
+            --card-border: #25253d;
+            --accent: #6a2cbe;
+            --accent-light: #8d5ee3;
+            --text: #ffffff;
+            --text-secondary: #b3b3cc;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', 'Arial', sans-serif;
+        }
+        
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .admin-container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 20px 0;
+        }
+        
+        .header h1 {
+            font-size: 2.2rem;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: var(--text);
+            letter-spacing: 0.5px;
+        }
+        
+        .admin-actions {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 30px;
+            gap: 15px;
+        }
+        
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-light));
+            color: var(--text);
+            padding: 14px 28px;
+            border-radius: 12px;
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 20px rgba(106, 44, 190, 0.3);
+            border: none;
+            cursor: pointer;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(106, 44, 190, 0.4);
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(135deg, #555, #777);
+        }
+        
+        .applications-list {
+            display: grid;
+            gap: 20px;
+        }
+        
+        .application-card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 25px;
+            border: 1px solid var(--card-border);
+            transition: all 0.3s ease;
+        }
+        
+        .application-card:hover {
+            border-color: var(--accent);
+            box-shadow: 0 5px 20px rgba(106, 44, 190, 0.15);
+        }
+        
+        .application-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--card-border);
+        }
+        
+        .application-date {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+        
+        .application-content {
+            display: grid;
+            gap: 18px;
+        }
+        
+        .question-item {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 8px;
+        }
+        
+        .question-text {
+            color: var(--text-secondary);
+            font-weight: 500;
+            font-size: 1rem;
+        }
+        
+        .answer-text {
+            color: var(--text);
+            background: rgba(106, 44, 190, 0.1);
+            padding: 14px 18px;
+            border-radius: 10px;
+            border-left: 3px solid var(--accent);
+            line-height: 1.5;
+        }
+        
+        .no-data {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+        }
+        
+        .no-data i {
+            font-size: 3.5rem;
+            margin-bottom: 20px;
+            color: var(--accent);
+            opacity: 0.7;
+        }
+        
+        .no-data h3 {
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+            color: var(--text);
+        }
+        
+        @media (max-width: 768px) {
+            .application-header {
+                flex-direction: column;
+                gap: 10px;
+                align-items: flex-start;
+            }
+            
+            .btn {
+                width: 100%;
+                padding: 12px 20px;
+            }
+            
+            .admin-actions {
+                flex-direction: column;
+            }
+        }
+        
+        /* Анимации */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(15px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease forwards;
+        }
+        
+        .sync-status {
+            text-align: center;
+            margin: 10px 0;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            padding: 10px;
+            background: rgba(106, 44, 190, 0.1);
+            border-radius: 8px;
+        }
+
+        .application-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        .answer-text a {
+            color: var(--accent-light);
+            text-decoration: none;
+        }
+
+        .answer-text a:hover {
+            text-decoration: underline;
+        }
+        
+        .device-info {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed var(--card-border);
+        }
+        
+        /* Стили для уведомлений */
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--accent);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(106, 44, 190, 0.3);
+            z-index: 1000;
+            animation: slideIn 0.3s ease;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @keyframes slideOut {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(100%); opacity: 0; }
+        }
+        
+        .btn-delete {
+            background: #ff4757;
+            border: none;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+        
+        .btn-delete:hover {
+            background: #ff3742;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-secondary);
+        }
+        
+        .loading i {
+            font-size: 2rem;
+            margin-bottom: 15px;
+            color: var(--accent);
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-container">
+        <div class="header fade-in">
+            <h1>Анкеты клиентов</h1>
+        </div>
+        
+        <div class="admin-actions">
+            <button class="btn fade-in" onclick="loadApplications()">
+                <i class="fas fa-sync-alt"></i> Обновить
+            </button>
+            <button class="btn btn-secondary" onclick="exportData()">
+                <i class="fas fa-download"></i> Экспорт
+            </button>
+            <button class="btn btn-secondary" onclick="clearData()" style="background: linear-gradient(135deg, #ff4757, #ff3742);">
+                <i class="fas fa-trash"></i> Очистить
+            </button>
+        </div>
+        
+        <div class="sync-status" id="syncStatus">
+            Загрузка данных...
+        </div>
+        
+        <div class="applications-list" id="applicationsList">
+            <div class="loading">
+                <i class="fas fa-spinner"></i>
+                <p>Загрузка заявок...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let applications = [];
+        let unsubscribe = null;
+
+        // Инициализация при загрузке страницы
+        async function initAdminPanel() {
+            try {
+                // Загружаем данные из Firebase
+                await loadFromFirebase();
+                
+                // Начинаем слушать новые заявки в реальном времени
+                startRealtimeListener();
+                
+            } catch (error) {
+                console.error('Ошибка инициализации:', error);
+                showNotification('Ошибка подключения к базе данных', 'error');
+                
+                // Пробуем загрузить из localStorage как запасной вариант
+                loadFromLocalStorage();
+            }
+        }
+
+        // Загрузка из Firebase
+        async function loadFromFirebase() {
+            showLoading(true);
+            
+            try {
+                const snapshot = await db.collection('applications')
+                    .orderBy('timestamp', 'desc')
+                    .get();
+                    
+                applications = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+                
+                displayApplications(applications);
+                updateSyncStatus(applications.length, 'Firebase');
+                
+            } catch (error) {
+                console.error('Ошибка загрузки из Firebase:', error);
+                throw error;
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // Слушатель в реальном времени
+        function startRealtimeListener() {
+            if (unsubscribe) {
+                unsubscribe(); // Отключаем предыдущий слушатель
+            }
+            
+            unsubscribe = db.collection('applications')
+                .orderBy('timestamp', 'desc')
+                .onSnapshot((snapshot) => {
+                    snapshot.docChanges().forEach((change) => {
+                        if (change.type === 'added') {
+                            const newApp = {
+                                id: change.doc.id,
+                                ...change.doc.data()
+                            };
+                            
+                            // Проверяем, нет ли уже такой заявки
+                            if (!applications.find(app => app.id === newApp.id)) {
+                                applications.unshift(newApp);
+                                displayApplications(applications);
+                                showNotification('Новая заявка получена! 💜');
+                            }
+                        }
+                        
+                        if (change.type === 'modified') {
+                            // Обновляем существующую заявку
+                            const updatedApp = {
+                                id: change.doc.id,
+                                ...change.doc.data()
+                            };
+                            const index = applications.findIndex(app => app.id === updatedApp.id);
+                            if (index !== -1) {
+                                applications[index] = updatedApp;
+                                displayApplications(applications);
+                            }
+                        }
+                        
+                        if (change.type === 'removed') {
+                            // Удаляем заявку
+                            applications = applications.filter(app => app.id !== change.doc.id);
+                            displayApplications(applications);
+                        }
+                    });
+                    
+                    updateSyncStatus(applications.length, 'Firebase (режим реального времени)');
+                }, (error) => {
+                    console.error('Ошибка слушателя:', error);
+                    showNotification('Ошибка подключения к серверу', 'error');
+                });
+        }
+
+        // Загрузка из localStorage
+        function loadFromLocalStorage() {
+            const localApps = JSON.parse(localStorage.getItem('propaganda_applications') || '[]');
+            if (localApps.length > 0) {
+                applications = localApps;
+                displayApplications(applications);
+                updateSyncStatus(applications.length, 'localStorage');
+                showNotification('Используются локальные данные', 'warning');
+            }
+        }
+
+        // Функция для загрузки и отображения заявок
+        function loadApplications() {
+            showLoading(true);
+            initAdminPanel().catch(error => {
+                console.error('Ошибка при загрузке:', error);
+                showLoading(false);
+            });
+        }
+
+        // Обновление статуса синхронизации
+        function updateSyncStatus(count, source) {
+            const lastUpdate = new Date().toLocaleTimeString('ru-RU');
+            document.getElementById('syncStatus').innerHTML = 
+                `<i class="fas fa-database"></i> Источник: ${source} | 
+                 <i class="fas fa-clock"></i> Обновлено: ${lastUpdate} | 
+                 <i class="fas fa-list"></i> Заявок: ${count}`;
+        }
+
+        // Показать/скрыть загрузку
+        function showLoading(show) {
+            const applicationsList = document.getElementById('applicationsList');
+            if (show) {
+                applicationsList.innerHTML = `
+                    <div class="loading">
+                        <i class="fas fa-spinner"></i>
+                        <p>Загрузка заявок...</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Функция для отображения заявок
+        function displayApplications(applications) {
+            const applicationsList = document.getElementById('applicationsList');
+            
+            if (applications.length === 0) {
+                applicationsList.innerHTML = `
+                    <div class="no-data fade-in">
+                        <i class="fas fa-inbox"></i>
+                        <h3>Заявок пока нет</h3>
+                        <p>Новые анкеты появятся здесь</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            applicationsList.innerHTML = '';
+            
+            applications.forEach((app, index) => {
+                const appElement = document.createElement('div');
+                appElement.className = 'application-card fade-in';
+                appElement.style.animationDelay = `${index * 0.1}s`;
+                
+                // Форматируем дату
+                const date = new Date(app.timestamp);
+                const formattedDate = date.toLocaleString('ru-RU', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+                
+                // Определяем устройство
+                let deviceType = 'Неизвестное устройство';
+                if (app.device) {
+                    if (app.device.includes('iPhone') || app.device.includes('iPad') || app.device.includes('iPod')) {
+                        deviceType = '🍎 iOS устройство';
+                    } else if (app.device.includes('Android')) {
+                        deviceType = '🤖 Android устройство';
+                    } else if (app.device.includes('Windows')) {
+                        deviceType = '💻 Windows компьютер';
+                    } else if (app.device.includes('Mac')) {
+                        deviceType = '🍎 Mac компьютер';
+                    } else if (app.device.includes('Linux')) {
+                        deviceType = '🐧 Linux компьютер';
+                    }
+                }
+                
+                appElement.innerHTML = `
+                    <div class="application-header">
+                        <div class="application-date">${formattedDate}</div>
+                        <button class="btn-delete" onclick="deleteApplication('${app.id}')" title="Удалить заявку">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                    <div class="application-content">
+                        <div class="question-item">
+                            <div class="question-text">Какие услуги тебя интересуют?</div>
+                            <div class="answer-text">${app.services || 'Не указано'}</div>
+                        </div>
+                        <div class="question-item">
+                            <div class="question-text">Ссылки на соцсети, которые хочешь продвигать</div>
+                            <div class="answer-text">${app.socialLinks || 'Не указаны'}</div>
+                        </div>
+                        <div class="question-item">
+                            <div class="question-text">Ссылка на твой телеграм для связи</div>
+                            <div class="answer-text">${formatTelegramLink(app.telegram) || 'Не указана'}</div>
+                        </div>
+                        <div class="question-item">
+                            <div class="question-text">Твоё имя</div>
+                            <div class="answer-text">${app.name || 'Не указано'}</div>
+                        </div>
+                    </div>
+                    <div class="device-info">
+                        <i class="fas fa-mobile-alt"></i> ${deviceType}
+                    </div>
+                `;
+                
+                applicationsList.appendChild(appElement);
+            });
+        }
+
+        // Форматирование Telegram ссылки
+        function formatTelegramLink(telegram) {
+            if (!telegram) return '';
+            
+            let username = telegram.replace(/@/g, '').trim();
+            
+            if (telegram.includes('t.me/')) {
+                username = telegram.split('t.me/')[1].replace('/', '');
+            }
+            
+            return `<a href="https://t.me/${username}" target="_blank" style="color: var(--accent-light); text-decoration: none;">
+                <i class="fab fa-telegram"></i> @${username}
+            </a>`;
+        }
+
+        // Удаление заявки
+        async function deleteApplication(id) {
+            if (confirm('Вы уверены, что хотите удалить эту заявку?')) {
+                try {
+                    await db.collection('applications').doc(id).delete();
+                    applications = applications.filter(app => app.id !== id);
+                    displayApplications(applications);
+                    updateSyncStatus(applications.length, 'Firebase');
+                    showNotification('Заявка удалена');
+                } catch (error) {
+                    console.error('Ошибка удаления:', error);
+                    showNotification('Ошибка при удалении', 'error');
+                }
+            }
+        }
+
+        // Показать уведомление
+        function showNotification(message, type = 'success') {
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.style.background = type === 'error' ? '#ff4757' : 
+                                          type === 'warning' ? '#ffa502' : 'var(--accent)';
+            notification.innerHTML = `
+                <i class="fas ${type === 'error' ? 'fa-exclamation-circle' : 
+                               type === 'warning' ? 'fa-exclamation-triangle' : 'fa-check-circle'}"></i>
+                ${message}
+            `;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        // Экспорт данных в файл
+        function exportData() {
+            if (applications.length === 0) {
+                showNotification('Нет данных для экспорта', 'warning');
+                return;
+            }
+            
+            const dataStr = JSON.stringify(applications, null, 2);
+            const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+            
+            const exportFileDefaultName = `applications_${new Date().toISOString().slice(0,10)}.json`;
+            
+            const linkElement = document.createElement('a');
+            linkElement.setAttribute('href', dataUri);
+            linkElement.setAttribute('download', exportFileDefaultName);
+            linkElement.click();
+            
+            showNotification('Данные экспортированы');
+        }
+
+        // Очистка данных
+        async function clearData() {
+            if (confirm('ВНИМАНИЕ! Вы уверены, что хотите удалить ВСЕ данные? Это действие нельзя отменить.')) {
+                try {
+                    // Удаляем все документы из Firebase
+                    const batch = db.batch();
+                    const snapshot = await db.collection('applications').get();
+                    
+                    snapshot.forEach(doc => {
+                        batch.delete(doc.ref);
+                    });
+                    
+                    await batch.commit();
+                    
+                    applications = [];
+                    displayApplications(applications);
+                    updateSyncStatus(0, 'Firebase');
+                    showNotification('Все данные удалены');
+                    
+                } catch (error) {
+                    console.error('Ошибка очистки:', error);
+                    showNotification('Ошибка при очистке данных', 'error');
+                }
+            }
+        }
+
+        // Загружаем при открытии страницы
+        document.addEventListener('DOMContentLoaded', initAdminPanel);
+
+        // Очистка слушателя при закрытии страницы
+        window.addEventListener('beforeunload', () => {
+            if (unsubscribe) {
+                unsubscribe();
+            }
+        });
+    </script>
+</body>
+</html>
